@@ -17,7 +17,7 @@ export class PeerConnection {
   constructor() {
     // No STUN/TURN servers because we are offline/LAN only
     this.connection = new RTCPeerConnection({
-      iceServers: [] 
+      iceServers: []
     });
 
     this.connection.oniceconnectionstatechange = () => {

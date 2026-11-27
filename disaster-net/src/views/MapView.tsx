@@ -5,14 +5,20 @@ import 'leaflet/dist/leaflet.css';
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import iconUrl from 'leaflet/dist/images/marker-icon.png';
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db/db';
 import { useLiveFeed } from '../hooks/useLiveFeed';
 import { preloadLocalTiles } from '../lib/tileCachePreloader';
 import { ToastContext } from '../components/ToastProvider';
 import { HazardReportForm } from '../components/HazardReportForm';
 import { cn } from '../lib/utils';
 import { getCurrentPositionSafe } from '../lib/geolocation';
+import { TRIAGE_COLORS } from '../lib/triage/startProtocol';
+import type { TriageColor } from '../types';
 
 // Fix for default Leaflet markers in Vite
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({ iconRetinaUrl, iconUrl, shadowUrl });
 
@@ -48,6 +54,39 @@ const getHazardIcon = (severity: string) => {
     iconAnchor: [8, 8],
   });
 };
+
+// Dead Drop icon
+const deadDropIcon = L.divIcon({
+  className: 'bg-transparent',
+  html: '<div style="font-size:18px;filter:drop-shadow(0 0 4px rgba(255,204,0,0.8))">📌</div>',
+  iconSize: [20, 20],
+  iconAnchor: [10, 10],
+});
+
+// Triage tag icons
+const getTriageIcon = (color: TriageColor) => {
+  const hex = TRIAGE_COLORS[color].hex;
+  return L.divIcon({
+    className: 'bg-transparent',
+    html: `<div style="width:16px;height:16px;background:${hex};border-radius:3px;border:2px solid rgba(255,255,255,0.7);box-shadow:0 0 8px ${hex}"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+};
+
+// Resource beacon icons
+const resourceHaveIcon = L.divIcon({
+  className: 'bg-transparent',
+  html: '<div style="font-size:16px;filter:drop-shadow(0 0 4px rgba(52,199,89,0.8))">✅</div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
+const resourceNeedIcon = L.divIcon({
+  className: 'bg-transparent',
+  html: '<div style="font-size:16px;filter:drop-shadow(0 0 4px rgba(255,149,0,0.8))">🆘</div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
 
 const CATEGORIES: Record<string, string> = {
   collapsed_building: '🏚',
@@ -102,15 +141,11 @@ function LocationTracker() {
 function MapControls() {
   const map = useMap();
   const toast = useContext(ToastContext);
-  const [cacheState, setCacheState] = useState<'idle' | 'caching' | 'cached'>('idle');
+  const [cacheState, setCacheState] = useState<'idle' | 'caching' | 'cached'>(() =>
+    localStorage.getItem('map_cached') === 'true' ? 'cached' : 'idle'
+  );
   const [progress, setProgress] = useState(0);
   const [totalTiles, setTotalTiles] = useState(0);
-
-  useEffect(() => {
-    if (localStorage.getItem('map_cached') === 'true') {
-      setCacheState('cached');
-    }
-  }, []);
 
   const handleCache = async () => {
     if (cacheState === 'caching' || cacheState === 'cached') return;
@@ -136,7 +171,7 @@ function MapControls() {
       setCacheState('cached');
       localStorage.setItem('map_cached', 'true');
       toast?.showToast('Map tiles cached for offline use', 'success');
-    } catch (err) {
+    } catch {
       clearInterval(simInterval);
       setCacheState('idle');
       toast?.showToast('Failed to cache map area', 'error');
@@ -148,12 +183,12 @@ function MapControls() {
       <button
         onClick={handleCache}
         disabled={cacheState === 'caching' || cacheState === 'cached'}
-        className={`flex items-center gap-2 px-3 py-2 font-cyber font-bold text-[10px] tracking-widest clip-angled shadow-md transition-all ${
+        className={`flex items-center gap-2 px-3 py-2 font-sans font-semibold text-xs rounded-xl shadow-lg transition-all ${
           cacheState === 'cached'
-            ? 'bg-cp-green/20 border-2 border-cp-green text-cp-green shadow-neon-green/50 opacity-80 cursor-default'
+            ? 'bg-cp-green/20 border border-cp-green/50 text-cp-green cursor-default'
             : cacheState === 'caching'
-            ? 'bg-cp-yellow/20 border-2 border-cp-yellow text-cp-yellow cursor-wait'
-            : 'bg-cp-void border-2 border-cp-cyan text-cp-cyan hover:bg-cp-cyan hover:text-cp-void active:translate-y-1'
+            ? 'bg-cp-yellow/20 border border-cp-yellow/50 text-cp-yellow cursor-wait'
+            : 'glass-panel text-cp-cyan hover:bg-cp-cyan/10 hover:border-cp-cyan/50 active:scale-95'
         }`}
       >
         {cacheState === 'cached' ? (
@@ -192,12 +227,12 @@ function MapRecenter() {
     <div className="absolute top-16 left-3 z-[400] pointer-events-auto">
       <button
         onClick={handleRecenter}
-        className="w-10 h-10 flex items-center justify-center bg-cp-void/90 border-2 border-cp-cyan text-cp-cyan shadow-md hover:bg-cp-cyan hover:text-cp-void active:translate-y-1 transition-none clip-angled backdrop-blur-sm"
+        className="w-10 h-10 flex items-center justify-center glass-panel text-cp-cyan hover:text-white hover:bg-cp-cyan/80 active:scale-95 transition-all shadow-lg rounded-xl"
         title="Recenter Map"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          <circle cx="12" cy="12" r="6" strokeWidth={2} />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+          <circle cx="12" cy="12" r="6" strokeWidth={2.5} />
         </svg>
       </button>
     </div>
@@ -211,41 +246,48 @@ function MapLegend() {
     <div className="absolute top-28 right-3 z-[400] pointer-events-auto flex flex-col items-end">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="px-2 py-1 bg-cp-void/90 border-2 border-cp-border text-cp-dim font-mono text-[9px] font-bold tracking-widest hover:border-cp-cyan hover:text-cp-cyan transition-none backdrop-blur-sm shadow-md flex items-center gap-1"
+        className="px-3 py-1.5 glass-panel text-cp-text font-sans text-[10px] font-semibold tracking-wider hover:border-cp-border/80 transition-all shadow-lg rounded-lg flex items-center gap-1.5 uppercase"
       >
-        <span>LEGEND</span>
-        <span className="text-[7px]">{isOpen ? '▼' : '◀'}</span>
+        <span>Legend</span>
+        <span className="text-[8px] opacity-70">{isOpen ? '▼' : '◀'}</span>
       </button>
 
-      {isOpen && (
-        <div className="mt-2 p-3 bg-cp-void/90 border-2 border-cp-border backdrop-blur-sm shadow-[0_4px_16px_rgba(0,0,0,0.8)] clip-angled flex flex-col gap-2 w-40">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cp-magenta shadow-[0_0_8px_var(--cp-magenta)] border border-cp-base" />
-            <span className="font-mono text-[9px] text-cp-text uppercase">Critical</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-[#ff9900] shadow-[0_0_8px_#ff9900] border border-cp-base" />
-            <span className="font-mono text-[9px] text-cp-text uppercase">High</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cp-yellow shadow-[0_0_8px_var(--cp-yellow)] border border-cp-base" />
-            <span className="font-mono text-[9px] text-cp-text uppercase">Medium</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cp-green shadow-[0_0_8px_var(--cp-green)] border border-cp-base" />
-            <span className="font-mono text-[9px] text-cp-text uppercase">Low</span>
-          </div>
-          <div className="w-full h-px bg-cp-border my-1" />
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cp-magenta animate-pulse border border-cp-base flex items-center justify-center text-[6px] text-cp-void font-bold shadow-hard-magenta">!</div>
-            <span className="font-mono text-[9px] text-cp-text uppercase">SOS Beacon</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cp-cyan mix-blend-screen opacity-80" />
-            <span className="font-mono text-[9px] text-cp-text uppercase">Your Loc</span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="mt-2 p-3 glass-panel rounded-xl shadow-xl flex flex-col gap-2.5 w-40 origin-top-right"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-cp-magenta shadow-[0_0_8px_var(--cp-magenta)]" />
+              <span className="font-sans text-xs font-medium text-cp-text">Critical</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-[#ff9900] shadow-[0_0_8px_#ff9900]" />
+              <span className="font-sans text-xs font-medium text-cp-text">High</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-cp-yellow shadow-[0_0_8px_var(--cp-yellow)]" />
+              <span className="font-sans text-xs font-medium text-cp-text">Medium</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-cp-green shadow-[0_0_8px_var(--cp-green)]" />
+              <span className="font-sans text-xs font-medium text-cp-text">Low</span>
+            </div>
+            <div className="w-full h-px bg-cp-border/50 my-1" />
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-cp-magenta animate-pulse flex items-center justify-center text-[6px] text-white font-bold shadow-lg shadow-cp-magenta/50">!</div>
+              <span className="font-sans text-xs font-medium text-cp-text">SOS Beacon</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-cp-cyan mix-blend-screen opacity-80" />
+              <span className="font-sans text-xs font-medium text-cp-text">Your Loc</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -260,10 +302,10 @@ function MapAddFab({ openForm }: { openForm: (coords: {lat: number, lng: number}
           const center = map.getCenter();
           openForm({ lat: center.lat, lng: center.lng });
         }}
-        className="w-14 h-14 bg-cp-magenta border-2 border-cp-void shadow-hard-magenta text-cp-void text-2xl font-black flex items-center justify-center hover:scale-110 active:scale-95 transition-transform clip-angled"
+        className="w-14 h-14 bg-cp-magenta rounded-full shadow-lg shadow-cp-magenta/30 text-white text-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
         title="Add Hazard Here"
       >
-        +
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
       </button>
     </div>
   );
@@ -280,6 +322,14 @@ export default function MapView() {
   // Form State
   const [isReportFormOpen, setIsReportFormOpen] = useState(false);
   const [initialCoords, setInitialCoords] = useState<{lat: number; lng: number} | undefined>();
+
+  // Live queries for new features
+  const deadDrops = useLiveQuery(() => {
+    const now = Date.now();
+    return db.deadDrops.filter(d => d.expiresAt > now).toArray();
+  }, []) || [];
+  const triageTags = useLiveQuery(() => db.triageTags.toArray(), []) || [];
+  const resourceBeacons = useLiveQuery(() => db.resourceBeacons.filter(b => !b.fulfilled).toArray(), []) || [];
 
   // UseMemo to filter the feed efficiently
   const markers = useMemo(() => {
@@ -311,13 +361,13 @@ export default function MapView() {
     <div className="flex flex-col h-full relative">
       {/* Map overlay header */}
       <div className="absolute top-0 left-0 right-0 z-[400] pointer-events-none p-3">
-        <div className="bg-cp-panel/90 border-2 border-cp-cyan shadow-[0_4px_16px_rgba(0,240,255,0.2)] p-2 flex items-center justify-between clip-angled backdrop-blur-sm">
+        <div className="glass-panel p-2 flex items-center justify-between rounded-xl shadow-md pointer-events-auto">
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-cp-magenta animate-pulse" />
-            <span className="font-cyber font-bold text-[10px] tracking-[0.2em] text-cp-cyan">GEO_INTEL</span>
+            <div className="w-2 h-2 rounded-full bg-cp-magenta shadow-[0_0_8px_var(--cp-magenta)] animate-pulse" />
+            <span className="font-sans font-semibold text-xs text-cp-text uppercase tracking-wider">Geo Map</span>
           </div>
-          <span className="font-mono text-[9px] text-cp-text tracking-widest bg-cp-magenta/20 px-1 border border-cp-magenta/50">
-            RADAR_ON
+          <span className="font-sans font-semibold text-[10px] text-cp-cyan tracking-wide bg-cp-cyan/10 px-2 py-0.5 rounded-full border border-cp-cyan/20">
+            RADAR ACTIVE
           </span>
         </div>
       </div>
@@ -347,16 +397,16 @@ export default function MapView() {
                   position={[item.latitude, item.longitude]}
                   icon={getHazardIcon(item.severity)}
                 >
-                  <Popup className="cyber-popup border border-cp-border bg-cp-base">
-                    <div className="p-1 min-w-[150px]">
-                      <div className="flex items-center gap-2 mb-2 border-b-2 border-cp-border pb-1">
-                        <span className="text-xl">{icon}</span>
-                        <span className="font-mono text-[10px] font-bold uppercase py-0.5 px-1 bg-cp-panel text-cp-text rounded-none border border-cp-border">
+                  <Popup className="cyber-popup !border-0 !rounded-xl !overflow-hidden">
+                    <div className="p-2 min-w-[160px] glass-panel border border-cp-border/50">
+                      <div className="flex items-center gap-2 mb-2 border-b border-cp-border/50 pb-2">
+                        <span className="text-xl leading-none">{icon}</span>
+                        <span className="font-sans text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 bg-cp-base/50 text-cp-text rounded shadow-inner">
                           {item.severity}
                         </span>
                       </div>
-                      <p className="font-mono text-sm mb-2 text-cp-text">{item.description}</p>
-                      <p className="font-mono text-[9px] text-cp-dim text-right">{date}</p>
+                      <p className="font-sans text-sm mb-2 text-cp-text leading-snug">{item.description}</p>
+                      <p className="font-mono text-[10px] text-cp-dim text-right">{date}</p>
                     </div>
                   </Popup>
                 </Marker>
@@ -371,15 +421,15 @@ export default function MapView() {
                   position={[item.latitude as number, item.longitude as number]}
                   icon={sosIcon}
                 >
-                  <Popup className="cyber-popup border-2 border-cp-magenta bg-cp-void shadow-hard-magenta">
-                    <div className="p-1 min-w-[150px]">
-                      <div className="flex items-center gap-2 mb-2 border-b border-cp-magenta/40 pb-1">
-                        <span className="font-mono text-[10px] font-bold text-cp-magenta animate-pulse tracking-widest">
+                  <Popup className="cyber-popup !border-0 !rounded-xl !overflow-hidden">
+                    <div className="p-2 min-w-[160px] glass-panel border border-cp-magenta/50 bg-cp-magenta/10 shadow-[inset_0_0_20px_rgba(244,63,94,0.1)]">
+                      <div className="flex items-center gap-2 mb-2 border-b border-cp-magenta/30 pb-2">
+                        <span className="font-sans text-[11px] font-bold text-cp-magenta tracking-widest uppercase">
                           SOS BEACON
                         </span>
                       </div>
-                      <p className="font-mono text-sm mb-2 font-bold text-cp-text">{item.text}</p>
-                      <p className="font-mono text-[9px] text-cp-dim text-right">{date}</p>
+                      <p className="font-sans text-sm mb-2 font-semibold text-cp-text leading-snug">{item.text}</p>
+                      <p className="font-mono text-[10px] text-cp-dim text-right">{date}</p>
                     </div>
                   </Popup>
                 </Marker>
@@ -388,6 +438,51 @@ export default function MapView() {
 
             return null;
           })}
+
+          {/* Dead Drop Markers */}
+          {deadDrops.map(drop => (
+            <Marker key={`dd-${drop.id}`} position={[drop.latitude, drop.longitude]} icon={deadDropIcon}>
+              <Popup className="cyber-popup !border-0 !rounded-xl !overflow-hidden">
+                <div className="p-2 min-w-[160px] glass-panel border border-cp-cyan/50 bg-cp-cyan/10">
+                  <div className="font-sans text-[11px] font-bold text-cp-cyan tracking-widest uppercase mb-2 border-b border-cp-cyan/30 pb-1">📌 DEAD DROP</div>
+                  <p className="font-sans text-sm text-cp-text leading-snug mb-2">{drop.text}</p>
+                  <div className="flex justify-between text-[10px] text-cp-dim">
+                    <span>By: {drop.authorName}</span>
+                    <span>{new Date(drop.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+
+          {/* Triage Markers */}
+          {triageTags.map(tag => (
+            <Marker key={`tr-${tag.id}`} position={[tag.latitude, tag.longitude]} icon={getTriageIcon(tag.tagColor)}>
+              <Popup className="cyber-popup !border-0 !rounded-xl !overflow-hidden">
+                <div className={`p-2 min-w-[160px] glass-panel border ${TRIAGE_COLORS[tag.tagColor].border}`}>
+                  <div className={`font-sans text-[11px] font-bold tracking-widest uppercase mb-1 ${TRIAGE_COLORS[tag.tagColor].text}`}>🏥 TRIAGE: {tag.tagColor}</div>
+                  <p className="font-sans text-xs font-semibold text-cp-text">{tag.label}</p>
+                  <p className="font-sans text-xs text-cp-dim mt-1">{tag.victimDescription}</p>
+                  {tag.notes && <p className="font-sans text-[10px] text-cp-dim italic mt-1">{tag.notes}</p>}
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+
+          {/* Resource Beacon Markers */}
+          {resourceBeacons.map(beacon => (
+            <Marker key={`rb-${beacon.id}`} position={[beacon.latitude, beacon.longitude]} icon={beacon.type === 'have' ? resourceHaveIcon : resourceNeedIcon}>
+              <Popup className="cyber-popup !border-0 !rounded-xl !overflow-hidden">
+                <div className={`p-2 min-w-[160px] glass-panel border ${beacon.type === 'have' ? 'border-cp-green/50 bg-cp-green/10' : 'border-orange-500/50 bg-orange-500/10'}`}>
+                  <div className={`font-sans text-[11px] font-bold tracking-widest uppercase mb-1 ${beacon.type === 'have' ? 'text-cp-green' : 'text-orange-400'}`}>
+                    {beacon.type === 'have' ? '✅ SUPPLY' : '🆘 NEED'}: {beacon.category.replace('_', ' ')}
+                  </div>
+                  <p className="font-sans text-sm text-cp-text">{beacon.description}</p>
+                  <p className="font-sans text-[10px] text-cp-dim mt-1">Qty: {beacon.quantity} · By: {beacon.authorName}</p>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
 
         {/* Global UI Overlays container (above map) */}
         {/* Top-Right Stack: Cache & Legend */}
@@ -409,46 +504,52 @@ export default function MapView() {
         <div className="absolute bottom-24 left-3 right-3 z-[400] flex justify-between items-end pointer-events-none pb-safe">
           {/* Bottom Left Filter Panel */}
           <div className="pointer-events-auto">
-            <div className="bg-cp-panel/90 border-2 border-cp-border p-3 clip-angled backdrop-blur-sm shadow-md flex flex-col gap-2 min-w-[140px]">
-              <span className="font-cyber text-[8px] text-cp-dim tracking-widest border-b border-cp-border pb-1 mb-1">
-                FILTERS
+            <div className="glass-panel p-3 rounded-xl shadow-lg flex flex-col gap-2.5 min-w-[140px]">
+              <span className="font-sans text-[10px] font-semibold text-cp-text tracking-wider uppercase border-b border-cp-border/50 pb-1">
+                Map Filters
               </span>
               
-              <label className="flex items-center gap-2 cursor-pointer group">
+              <label className="flex items-center gap-3 cursor-pointer group">
                 <input 
                   type="checkbox" 
                   checked={showHazards} 
                   onChange={(e) => setShowHazards(e.target.checked)}
                   className="hidden"
                 />
-                <div className={cn("w-3 h-3 border", showHazards ? "bg-cp-cyan border-cp-cyan" : "bg-cp-void border-cp-dim group-hover:border-cp-cyan")} />
-                <span className={cn("font-mono text-[9px] uppercase", showHazards ? "text-cp-cyan font-bold" : "text-cp-dim")}>
-                  Show Hazards
+                <div className={cn("w-4 h-4 rounded border flex items-center justify-center transition-all", showHazards ? "bg-cp-cyan border-cp-cyan" : "bg-cp-base border-cp-border/50 group-hover:border-cp-cyan/50")}>
+                  {showHazards && <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 text-white" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"></polyline></svg>}
+                </div>
+                <span className={cn("font-sans text-xs font-medium transition-colors", showHazards ? "text-cp-cyan" : "text-cp-dim")}>
+                  Hazards
                 </span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer group">
+              <label className="flex items-center gap-3 cursor-pointer group">
                 <input 
                   type="checkbox" 
                   checked={showSOSOnly} 
                   onChange={(e) => setShowSOSOnly(e.target.checked)}
                   className="hidden"
                 />
-                <div className={cn("w-3 h-3 border", showSOSOnly ? "bg-cp-magenta border-cp-magenta animate-pulse" : "bg-cp-void border-cp-dim group-hover:border-cp-magenta")} />
-                <span className={cn("font-mono text-[9px] uppercase", showSOSOnly ? "text-cp-magenta font-bold" : "text-cp-dim")}>
+                <div className={cn("w-4 h-4 rounded border flex items-center justify-center transition-all", showSOSOnly ? "bg-cp-magenta border-cp-magenta" : "bg-cp-base border-cp-border/50 group-hover:border-cp-magenta/50")}>
+                  {showSOSOnly && <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 text-white" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"></polyline></svg>}
+                </div>
+                <span className={cn("font-sans text-xs font-medium transition-colors", showSOSOnly ? "text-cp-magenta" : "text-cp-dim")}>
                   SOS Only
                 </span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer group">
+              <label className="flex items-center gap-3 cursor-pointer group">
                 <input 
                   type="checkbox" 
                   checked={criticalOnly} 
                   onChange={(e) => setCriticalOnly(e.target.checked)}
                   className="hidden"
                 />
-                <div className={cn("w-3 h-3 border", criticalOnly ? "bg-cp-yellow border-cp-yellow" : "bg-cp-void border-cp-dim group-hover:border-cp-yellow")} />
-                <span className={cn("font-mono text-[9px] uppercase", criticalOnly ? "text-cp-yellow font-bold" : "text-cp-dim")}>
+                <div className={cn("w-4 h-4 rounded border flex items-center justify-center transition-all", criticalOnly ? "bg-cp-yellow border-cp-yellow" : "bg-cp-base border-cp-border/50 group-hover:border-cp-yellow/50")}>
+                  {criticalOnly && <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 text-[var(--cp-void)]" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"></polyline></svg>}
+                </div>
+                <span className={cn("font-sans text-xs font-medium transition-colors", criticalOnly ? "text-cp-yellow" : "text-cp-dim")}>
                   Critical Only
                 </span>
               </label>

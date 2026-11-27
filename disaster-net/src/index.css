@@ -2,104 +2,80 @@
 
 @theme {
   /* Fonts */
-  --font-cyber: "Orbitron", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", source-code-pro, Menlo, Monaco, Consolas, monospace;
+  --font-cyber: var(--font-sans); /* Fallback for legacy classes */
 
-  /* Neon Cyberpunk palette */
-  --color-cp-void: #050505;
-  --color-cp-base: #0d0221;
-  --color-cp-panel: #16102b;
-  --color-cp-border: #2a2045;
-  --color-cp-text: #e0e6ed;
-  --color-cp-cyan: #00f0ff;
-  --color-cp-cyanLine: #00d2ff;
-  --color-cp-magenta: #ff003c;
-  --color-cp-pink: #ff2a6d;
-  --color-cp-yellow: #fcee0a;
-  --color-cp-green: #00ff9f;
-  --color-cp-dim: #4b5563;
+  /* Minimal Dark Palette */
+  --color-cp-void: #000000; /* Pure black */
+  --color-cp-base: #0f0f0f; /* Dark gray */
+  --color-cp-panel: rgba(255, 255, 255, 0.03); /* Glass panel */
+  --color-cp-border: rgba(255, 255, 255, 0.08); /* Subtle borders */
+  --color-cp-text: #ffffff; /* White text */
+  --color-cp-dim: #a1a1a1; /* Neutral gray */
+  
+  /* Accent Colors (Yellow theme) */
+  --color-cp-cyan: #ffcc00; /* Primary Yellow (reusing cyan class) */
+  --color-cp-magenta: #ff3b30; /* Critical Red */
+  --color-cp-yellow: #ff9500; /* Orange Warning */
+  --color-cp-green: #34c759; /* Success Green */
 
-  /* Background images */
-  --background-image-crt-lines: repeating-linear-gradient(0deg, rgba(0,0,0,0.15), rgba(0,0,0,0.15) 1px, transparent 1px, transparent 2px);
-  --background-image-cyber-grid: linear-gradient(rgba(0, 240, 255, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 240, 255, 0.1) 1px, transparent 1px);
-  --background-image-cyber-dots: radial-gradient(rgba(0, 240, 255, 0.2) 1px, transparent 1px);
+  /* Shadows - Elevated and clean */
+  --shadow-neon-cyan: 0 4px 14px 0 rgba(255, 204, 0, 0.2);
+  --shadow-neon-magenta: 0 4px 14px 0 rgba(255, 59, 48, 0.3);
+  --shadow-neon-yellow: 0 4px 14px 0 rgba(255, 149, 0, 0.2);
+  --shadow-neon-green: 0 4px 14px 0 rgba(52, 199, 89, 0.2);
+  
+  --shadow-hard-cyan: 0 4px 20px -2px rgba(255, 204, 0, 0.15);
+  --shadow-hard-magenta: 0 4px 24px -4px rgba(255, 59, 48, 0.4);
+  --shadow-hard-yellow: 0 4px 20px -2px rgba(255, 149, 0, 0.15);
 
-  /* Background sizes */
-  --background-size-grid-sm: 20px 20px;
-  --background-size-dots-sm: 16px 16px;
+  /* Subtle background textures */
+  --background-image-cyber-grid: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  --background-image-cyber-dots: linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                                 linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  --background-image-crt-lines: none;
+  
+  --background-size-grid-sm: 24px 24px;
+  --background-size-dots-sm: 48px 48px;
 
-  /* Box shadows */
-  --shadow-neon-cyan: 0 0 10px rgba(0, 240, 255, 0.5), 0 0 20px rgba(0, 240, 255, 0.3);
-  --shadow-neon-magenta: 0 0 10px rgba(255, 0, 60, 0.5), 0 0 20px rgba(255, 0, 60, 0.3);
-  --shadow-neon-yellow: 0 0 10px rgba(252, 238, 10, 0.5), 0 0 20px rgba(252, 238, 10, 0.3);
-  --shadow-neon-green: 0 0 10px rgba(0, 255, 159, 0.5), 0 0 20px rgba(0, 255, 159, 0.3);
-  --shadow-hard-cyan: 4px 4px 0px rgba(0, 240, 255, 0.8);
-  --shadow-hard-magenta: 4px 4px 0px rgba(255, 0, 60, 0.8);
-  --shadow-hard-yellow: 4px 4px 0px rgba(252, 238, 10, 0.8);
-
-  /* Animations */
-  --animate-glitch: glitch 0.2s cubic-bezier(.25, .46, .45, .94) both infinite;
-  --animate-crt-flicker: crt-flicker 0.15s infinite;
-  --animate-neon-pulse: neon-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  --animate-scanline: scanline 8s linear infinite;
-  --animate-marquee: marquee 20s linear infinite;
+  /* Simplified animations */
+  --animate-pulse-slow: pulse-opacity 3s ease-in-out infinite;
+  --animate-glitch: none;
+  --animate-scanline: none;
+  --animate-crt-flicker: none;
 }
 
-/* Keyframes */
-@keyframes glitch {
-  0% { transform: translate(0); }
-  20% { transform: translate(-2px, 2px); }
-  40% { transform: translate(-2px, -2px); }
-  60% { transform: translate(2px, 2px); }
-  80% { transform: translate(2px, -2px); }
-  100% { transform: translate(0); }
-}
-
-@keyframes crt-flicker {
-  0% { opacity: 0.95; }
-  50% { opacity: 0.90; }
-  100% { opacity: 0.95; }
-}
-
-@keyframes neon-pulse {
+@keyframes pulse-opacity {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
 
-@keyframes scanline {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100vh); }
-}
-
-@keyframes marquee {
-  0% { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
-}
-
 /* Base Styles */
 :root {
-  --cp-void: #050505;
-  --cp-base: #0d0221;
-  --cp-panel: #16102b;
-  --cp-border: #2a2045;
-  --cp-text: #e0e6ed;
-  --cp-cyan: #00f0ff;
-  --cp-magenta: #ff003c;
-  --cp-yellow: #fcee0a;
-  --cp-green: #00ff9f;
-  --cp-dim: #4b5563;
+  --cp-void: #000000;
+  --cp-base: #0f0f0f;
+  --cp-panel: rgba(255, 255, 255, 0.03);
+  --cp-border: rgba(255, 255, 255, 0.08);
+  --cp-text: #ffffff;
+  --cp-cyan: #ffcc00;
+  --cp-magenta: #ff3b30;
+  --cp-yellow: #ff9500;
+  --cp-green: #34c759;
+  --cp-dim: #a1a1a1;
 }
 
 body {
   background-color: var(--cp-void);
   color: var(--cp-text);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-sans);
   overflow: hidden;
   user-select: none;
-  -webkit-font-smoothing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Touch optimization — eliminate 300ms tap delay, remove highlight */
+/* Touch optimization */
 * {
   -webkit-tap-highlight-color: transparent;
 }
@@ -113,89 +89,35 @@ button, a, [role="button"] {
   min-width: 44px;
 }
 
-/* Clip-path utilities */
-.clip-angled {
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-}
-.clip-angled-br {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
-}
-.clip-angled-tl {
-  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+/* Glassmorphism Panel Class */
+.glass-panel {
+  background: var(--cp-panel);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--cp-border);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 
-/* Glitch Text Effect */
-.text-glitch {
-  position: relative;
-  display: inline-block;
-}
-
-.text-glitch::before,
-.text-glitch::after {
-  content: attr(data-text);
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.8;
-}
-
-.text-glitch::before {
-  left: 2px;
-  text-shadow: -1px 0 var(--cp-magenta);
-  clip: rect(24px, 550px, 90px, 0);
-  animation: glitch-anim-2 3s infinite linear alternate-reverse;
-}
-
-.text-glitch::after {
-  left: -2px;
-  text-shadow: -1px 0 var(--cp-cyan);
-  clip: rect(85px, 550px, 140px, 0);
-  animation: glitch-anim 2.5s infinite linear alternate-reverse;
-}
-
-/* CRT Screen Overlay */
-.crt-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 9999;
-  background: 
-    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
-    linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-  background-size: 100% 2px, 3px 100%;
-}
-
-.crt-overlay::after {
-  content: " ";
-  display: block;
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  right: 0;
-  background: radial-gradient(circle, transparent 60%, rgba(0,0,0,0.6) 120%);
-  pointer-events: none;
+/* Overriding old cyber/clip classes to map to clean styles */
+.clip-angled, .clip-angled-br, .clip-angled-tl {
+  clip-path: none;
+  border-radius: 0.75rem; /* Soft rounded corners */
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--cp-base);
-  border-left: 1px solid var(--cp-border);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--cp-dim);
+  background: rgba(156, 163, 175, 0.3);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--cp-cyan);
+  background: rgba(156, 163, 175, 0.5);
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -206,73 +128,17 @@ button, a, [role="button"] {
   scrollbar-width: none;
 }
 
-/* Cyber scan sweep */
-.cyber-scan {
-  position: relative;
-  overflow: hidden;
+/* Popups and Leaflet overrides */
+.leaflet-popup-content-wrapper {
+  background: rgba(15, 15, 15, 0.9) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-radius: 1rem !important;
+  color: var(--cp-text) !important;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.8) !important;
+}
+.leaflet-popup-tip {
+  background: rgba(15, 15, 15, 0.9) !important;
+  border: 1px solid var(--cp-border) !important;
 }
 
-.cyber-scan::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.1), transparent);
-  animation: cyber-scan-sweep 3s ease-in-out infinite;
-}
-
-@keyframes cyber-scan-sweep {
-  0% { left: -100%; }
-  50% { left: 200%; }
-  100% { left: 200%; }
-}
-
-@keyframes glitch-anim {
-  0% { clip: rect(21px, 9999px, 83px, 0); }
-  5% { clip: rect(6px, 9999px, 83px, 0); }
-  10% { clip: rect(84px, 9999px, 47px, 0); }
-  15% { clip: rect(93px, 9999px, 60px, 0); }
-  20% { clip: rect(96px, 9999px, 48px, 0); }
-  25% { clip: rect(65px, 9999px, 20px, 0); }
-  30% { clip: rect(48px, 9999px, 5px, 0); }
-  35% { clip: rect(63px, 9999px, 46px, 0); }
-  40% { clip: rect(70px, 9999px, 7px, 0); }
-  45% { clip: rect(38px, 9999px, 16px, 0); }
-  50% { clip: rect(100px, 9999px, 32px, 0); }
-  55% { clip: rect(31px, 9999px, 12px, 0); }
-  60% { clip: rect(10px, 9999px, 94px, 0); }
-  65% { clip: rect(82px, 9999px, 4px, 0); }
-  70% { clip: rect(12px, 9999px, 57px, 0); }
-  75% { clip: rect(78px, 9999px, 95px, 0); }
-  80% { clip: rect(57px, 9999px, 25px, 0); }
-  85% { clip: rect(64px, 9999px, 18px, 0); }
-  90% { clip: rect(34px, 9999px, 47px, 0); }
-  95% { clip: rect(6px, 9999px, 97px, 0); }
-  100% { clip: rect(2px, 9999px, 31px, 0); }
-}
-
-@keyframes glitch-anim-2 {
-  0% { clip: rect(65px, 9999px, 100px, 0); }
-  5% { clip: rect(52px, 9999px, 74px, 0); }
-  10% { clip: rect(79px, 9999px, 85px, 0); }
-  15% { clip: rect(75px, 9999px, 5px, 0); }
-  20% { clip: rect(67px, 9999px, 61px, 0); }
-  25% { clip: rect(14px, 9999px, 79px, 0); }
-  30% { clip: rect(1px, 9999px, 66px, 0); }
-  35% { clip: rect(86px, 9999px, 30px, 0); }
-  40% { clip: rect(23px, 9999px, 98px, 0); }
-  45% { clip: rect(85px, 9999px, 72px, 0); }
-  50% { clip: rect(71px, 9999px, 75px, 0); }
-  55% { clip: rect(2px, 9999px, 48px, 0); }
-  60% { clip: rect(30px, 9999px, 16px, 0); }
-  65% { clip: rect(59px, 9999px, 50px, 0); }
-  70% { clip: rect(41px, 9999px, 62px, 0); }
-  75% { clip: rect(2px, 9999px, 82px, 0); }
-  80% { clip: rect(47px, 9999px, 73px, 0); }
-  85% { clip: rect(3px, 9999px, 27px, 0); }
-  90% { clip: rect(26px, 9999px, 55px, 0); }
-  95% { clip: rect(42px, 9999px, 97px, 0); }
-  100% { clip: rect(38px, 9999px, 49px, 0); }
-}

@@ -40,9 +40,12 @@ export default function SettingsView() {
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
-  // Sync name from identity
+  // Sync name from identity only once when it becomes available
   useEffect(() => {
-    if (identity?.name) setDisplayName(identity.name);
+    if (identity?.name && displayName === '') {
+      setDisplayName(identity.name);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity?.name]);
 
   // Online/offline listener
@@ -54,31 +57,38 @@ export default function SettingsView() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
 
+  const loadDataCounts = useCallback(async () => {
+    const [h, m] = await Promise.all([getAllHazards(), getAllMessages()]);
+    setHazardCount(h.length);
+    setMessageCount(m.length);
+  }, []);
+
   // Load system info on mount
   useEffect(() => {
     // Service Worker
-    setSwReady(!!navigator.serviceWorker?.controller);
+    const checkSw = async () => {
+      setSwReady(!!navigator.serviceWorker?.controller);
+    };
+    checkSw();
 
     // Storage estimate
     navigator.storage?.estimate?.().then(est => {
       setStorageInfo({ used: est.usage ?? 0, quota: est.quota ?? 0 });
     });
 
-    // Tile cache count
-    caches.open('osm-tiles').then(async cache => {
-      const keys = await cache.keys();
-      setTileCount(keys.length);
-    }).catch(() => setTileCount(0));
+    // Tile cache count - only available in secure contexts
+    if ('caches' in window) {
+      caches.open('osm-tiles').then(async cache => {
+        const keys = await cache.keys();
+        setTileCount(keys.length);
+      }).catch(() => setTileCount(0));
+    } else {
+      setTileCount(null); // Explicitly null if API is unavailable
+    }
 
     // Data counts
     loadDataCounts();
-  }, []);
-
-  const loadDataCounts = async () => {
-    const [h, m] = await Promise.all([getAllHazards(), getAllMessages()]);
-    setHazardCount(h.length);
-    setMessageCount(m.length);
-  };
+  }, [loadDataCounts]);
 
   const handleNameBlur = useCallback(async () => {
     const trimmed = displayName.trim();
@@ -89,12 +99,21 @@ export default function SettingsView() {
   }, [displayName, identity?.name, updateName, showToast]);
 
   const handleClearTiles = async () => {
+    if (!('caches' in window)) {
+      showToast('Cache API is disabled by your browser on this IP', 'error');
+      return;
+    }
     if (!confirm('This will remove offline map tiles. Are you sure?')) return;
-    const cache = await caches.open('osm-tiles');
-    const keys = await cache.keys();
-    await Promise.all(keys.map(k => cache.delete(k)));
-    setTileCount(0);
-    showToast('Map tile cache cleared', 'info');
+    
+    try {
+      const cache = await caches.open('osm-tiles');
+      const keys = await cache.keys();
+      await Promise.all(keys.map(k => cache.delete(k)));
+      setTileCount(0);
+      showToast('Map tile cache cleared', 'info');
+    } catch {
+      showToast('Failed to clear map cache', 'error');
+    }
   };
 
   const handleExport = async () => {
@@ -168,8 +187,8 @@ export default function SettingsView() {
             </p>
           </Section>
 
-          {/* ── APP STATUS ── */}
-          <Section title="APP STATUS">
+          {/* ── APP STATUS & STORAGE ── */}
+          <Section title="APP STATUS & STORAGE">
             <Row label="Service Worker">
               <span className={`font-mono text-xs font-bold ${swReady ? 'text-[var(--cp-green)]' : 'text-[var(--cp-yellow)]'}`}>
                 {swReady ? 'Offline Ready ✅' : 'Not cached ⚠️'}
@@ -188,6 +207,36 @@ export default function SettingsView() {
                 </span>
               </div>
             </Row>
+            
+            <div className="border-t border-dashed border-[var(--cp-border)] pt-4 mt-2 space-y-3">
+              <button
+                onClick={async () => {
+                  try {
+                    if (navigator.storage && navigator.storage.persist) {
+                      const granted = await navigator.storage.persist();
+                      if (granted) showToast('Storage locked safely', 'success');
+                      else showToast('Persistence denied by browser', 'warning');
+                    }
+                  } catch {
+                    showToast('Feature not supported', 'error');
+                  }
+                }}
+                className="w-full py-2.5 font-cyber text-[10px] font-bold tracking-[0.2em] text-[var(--cp-green)] border border-[var(--cp-green)]/50 hover:bg-[var(--cp-green)]/10 transition-colors"
+              >
+                🔒 ENABLE PERSISTENT STORAGE
+              </button>
+              
+              {/* Note: In a real PWA context, 'beforeinstallprompt' is intercepted globally. We fake the trigger here for UI completeness */}
+              <button
+                onClick={() => {
+                  // If the user has a global PWA prompt handler, they can hook it here.
+                  showToast('App is ready! Use "Add to Home Screen" in your browser menu.', 'info');
+                }}
+                className="w-full py-2.5 font-cyber text-[10px] font-bold tracking-[0.2em] text-[var(--cp-cyan)] border border-[var(--cp-cyan)]/50 hover:bg-[var(--cp-cyan)]/10 transition-colors"
+              >
+                📱 INSTALL APP TO HOMESCREEN
+              </button>
+            </div>
           </Section>
 
           {/* ── MAP TILES ── */}

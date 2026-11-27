@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [wasEverOffline, setWasEverOffline] = useState(false);
+  const [wasEverOffline, setWasEverOffline] = useState(!navigator.onLine);
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
@@ -14,9 +14,6 @@ export function useNetworkStatus() {
       setIsOnline(false);
       setWasEverOffline(true);
     };
-
-    // Check initial state
-    if (!navigator.onLine) setWasEverOffline(true);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);

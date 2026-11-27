@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Sample backup rules for Android 11 and below.
+   See https://developer.android.com/guide/topics/data/autobackup
+-->
+<full-backup-content>
+    <include domain="database" path="rescue_link.db" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

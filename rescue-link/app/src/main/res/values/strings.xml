@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">RescueLink</string>
+    <string name="sos_button_label">SOS</string>
+    <string name="splash_slogan">Connecting People When Networks Fail</string>
+</resources>

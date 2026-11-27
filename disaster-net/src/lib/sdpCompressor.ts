@@ -2,79 +2,87 @@
 // SDP Compressor — shrinks SDP payloads for QR-code transmission
 // ---------------------------------------------------------------------------
 // Standard SDP offers are 1500-2500 chars. QR codes become unreliable above
-// ~900 chars. This module applies token substitution + Base64 to target < 800.
+// ~900 chars. This module uses line-prefix substitution + Base64 to shrink.
 // ---------------------------------------------------------------------------
 
-/** Ordered list of token replacements (longest/most specific first). */
-const REPLACEMENTS: [string, string][] = [
-  ['a=fingerprint:sha-256 ', 'F:'],
-  ['a=extmap-allow-mixed',   'EX'],
-  ['a=ice-options:trickle',  'IT'],
-  ['a=candidate:',           'C:'],
-  ['a=ice-ufrag:',           'U:'],
-  ['a=ice-pwd:',             'P:'],
-  ['a=setup:',               'S:'],
-  ['a=mid:',                 'MI:'],
-  ['a=sctp-port:',           'SP:'],
-  ['a=max-message-size:',    'MM:'],
-  ['a=group:BUNDLE',         'GB'],
-  ['a=msid-semantic:',       'MS:'],
-  ['m=application ',         'MA '],
-  ['c=IN IP4 ',              'CI '],
-  ['s=-',                    'SD'],
-  ['t=0 0',                  'TZ'],
-  ['\r\n',                   '|'],
-];
+/** Map of SDP line prefixes (or full lines) to short codes. */
+const LINE_PREFIXES: Record<string, string> = {
+  'a=fingerprint:sha-256 ': 'F:',
+  'a=extmap-allow-mixed':   'EX',
+  'a=ice-options:trickle':  'IT',
+  'a=candidate:':           'C:',
+  'a=ice-ufrag:':           'U:',
+  'a=ice-pwd:':             'P:',
+  'a=setup:':               'S:',
+  'a=mid:':                 'MI:',
+  'a=sctp-port:':           'SP:',
+  'a=max-message-size:':    'MM:',
+  'a=group:BUNDLE ':        'GB:',
+  'a=msid-semantic:':       'MS:',
+  'm=application ':         'MA:',
+  'c=IN IP4 ':              'CI:',
+  's=-':                    'SD',
+  't=0 0':                  'TZ'
+};
 
-/** Reverse map built once for decompression (applied in reverse order). */
-const REVERSE_REPLACEMENTS: [string, string][] = REPLACEMENTS
-  .map(([original, short]): [string, string] => [short, original])
-  .reverse();
+const REVERSE_PREFIXES: Record<string, string> = Object.entries(LINE_PREFIXES)
+  .reduce((acc, [original, short]) => {
+    acc[short] = original;
+    return acc;
+  }, {} as Record<string, string>);
+
+// Sort short codes by length descending to prevent partial prefix matches during decompression
+const SHORT_CODES = Object.keys(REVERSE_PREFIXES).sort((a, b) => b.length - a.length);
 
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
-/**
- * Compress an SDP JSON string (from `JSON.stringify(localDescription)`)
- * into a short string suitable for QR-code encoding.
- *
- * Output format: `O:<base64>` (offer) or `A:<base64>` (answer).
- */
 export function compressSDP(sdpJson: string): string {
   const parsed: RTCSessionDescriptionInit = JSON.parse(sdpJson);
   const typePrefix = parsed.type === 'offer' ? 'O:' : 'A:';
-  let sdp = parsed.sdp ?? '';
+  const sdp = parsed.sdp ?? '';
 
-  for (const [original, short] of REPLACEMENTS) {
-    sdp = sdp.replaceAll(original, short);
-  }
+  // Process line by line
+  const lines = sdp.split('\r\n').filter(Boolean);
+  const compressedLines = lines.map(line => {
+    for (const [original, short] of Object.entries(LINE_PREFIXES)) {
+      if (line.startsWith(original)) {
+        return short + line.slice(original.length);
+      }
+    }
+    return line; // no match, leave as is
+  });
 
-  return typePrefix + btoa(sdp);
+  const joined = compressedLines.join('|');
+  // Use Base64 encoding to make it QR-safe
+  return typePrefix + btoa(joined);
 }
 
-/**
- * Decompress a string produced by `compressSDP` back into an
- * `RTCSessionDescriptionInit` object.
- */
 export function decompressSDP(compressed: string): RTCSessionDescriptionInit {
+  compressed = compressed.trim();
   const typePrefix = compressed.slice(0, 2);
   const type: RTCSdpType = typePrefix === 'O:' ? 'offer' : 'answer';
   const encoded = compressed.slice(2);
 
-  let sdp = atob(encoded);
+  const joined = atob(encoded);
+  const lines = joined.split('|');
 
-  for (const [short, original] of REVERSE_REPLACEMENTS) {
-    sdp = sdp.replaceAll(short, original);
-  }
+  const decompressedLines = lines.map(line => {
+    for (const short of SHORT_CODES) {
+      if (line.startsWith(short)) {
+        return REVERSE_PREFIXES[short] + line.slice(short.length);
+      }
+    }
+    return line;
+  });
+
+  // Re-add the standard SDP line endings
+  const sdp = decompressedLines.join('\r\n') + '\r\n';
 
   return { type, sdp };
 }
 
-/**
- * Estimate how complex a QR code will be for a given string.
- * Useful for showing the user a visual indicator before scanning.
- */
 export function estimateQRComplexity(
   str: string,
 ): 'low' | 'medium' | 'high' | 'too_large' {

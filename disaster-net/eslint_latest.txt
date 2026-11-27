@@ -1,0 +1,49 @@
+﻿
+D:\bms_hackathon\bms_hackathon\disaster-net\src\App.tsx
+  87:3  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+D:\bms_hackathon\bms_hackathon\disaster-net\src\components\QRScanner.tsx
+  64:5   warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-use-before-define')
+  65:48  error    Error: Cannot access variable before it is declared
+
+`scanFrame` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+D:\bms_hackathon\bms_hackathon\disaster-net\src\components\QRScanner.tsx:65:48
+  63 |     
+  64 |     // eslint-disable-next-line @typescript-eslint/no-use-before-define
+> 65 |     requestRef.current = requestAnimationFrame(scanFrame);
+     |                                                ^^^^^^^^^ `scanFrame` accessed before it is declared
+  66 |   }, [isActive, onScan, stopMediaTracks]);
+  67 |
+  68 |   const startCamera = useCallback(async () => {
+
+D:\bms_hackathon\bms_hackathon\disaster-net\src\components\QRScanner.tsx:36:3
+  34 |   }, []);
+  35 |
+> 36 |   const scanFrame = useCallback(() => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 37 |     if (!videoRef.current || !canvasRef.current || !isActive) return;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 38 |     
+     ΓÇª
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 65 |     requestRef.current = requestAnimationFrame(scanFrame);
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 66 |   }, [isActive, onScan, stopMediaTracks]);
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `scanFrame` is declared here
+  67 |
+  68 |   const startCamera = useCallback(async () => {
+  69 |     setError(null);  react-hooks/immutability
+
+D:\bms_hackathon\bms_hackathon\disaster-net\src\db\repository.ts
+  124:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  141:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  175:21  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  234:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  259:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  303:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  350:19  error  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+Γ£û 10 problems (8 errors, 2 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+

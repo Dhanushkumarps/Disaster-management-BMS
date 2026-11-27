@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useToast } from './useToast';
 import {
   initializeAsOfferer,
@@ -9,14 +9,25 @@ import {
   type WebRTCStatus,
   type SyncPayload
 } from '../lib/webrtcManager';
+import { broadcastSyncPayloadToHub } from '../lib/meshDiscovery';
 import { compressSDP, decompressSDP } from '../lib/sdpCompressor';
-import { 
-  getOrCreateIdentity, 
-  getAllHazards, 
-  getAllMessages, 
-  bulkUpsertHazards, 
-  bulkUpsertMessages, 
-  recordSyncSession 
+import {
+  getOrCreateIdentity,
+  getAllHazards,
+  getAllMessages,
+  bulkUpsertHazards,
+  bulkUpsertMessages,
+  recordSyncSession,
+  getPendingEmergencyPackets,
+  bulkUpsertEmergencyPackets,
+  getAllDeadDrops,
+  bulkUpsertDeadDrops,
+  getAllTriageTags,
+  bulkUpsertTriageTags,
+  getAllResourceBeacons,
+  bulkUpsertResourceBeacons,
+  getUnsyncedPrivateMessages,
+  bulkUpsertPrivateMessages
 } from '../db/repository';
 
 export type WizardState = 
@@ -71,7 +82,7 @@ export function useSync() {
         setWizardState('show_offer_qr');
         break;
       case 'generating_answer':
-        setWizardState('generating_answer' as any); // loading state handled in view
+        setWizardState('generating_answer' as WizardState); // loading state handled in view
         break;
       case 'connecting':
         setWizardState('connecting');
@@ -90,8 +101,23 @@ export function useSync() {
     try {
       await bulkUpsertHazards(payload.hazards);
       await bulkUpsertMessages(payload.messages);
+      if (payload.emergencyPackets) {
+        await bulkUpsertEmergencyPackets(payload.emergencyPackets);
+      }
+      if (payload.deadDrops) {
+        await bulkUpsertDeadDrops(payload.deadDrops);
+      }
+      if (payload.triageTags) {
+        await bulkUpsertTriageTags(payload.triageTags);
+      }
+      if (payload.resourceBeacons) {
+        await bulkUpsertResourceBeacons(payload.resourceBeacons);
+      }
+      if (payload.privateMessages) {
+        await bulkUpsertPrivateMessages(payload.privateMessages);
+      }
       
-      const totalReceived = payload.hazards.length + payload.messages.length;
+      const totalReceived = payload.hazards.length + payload.messages.length + (payload.emergencyPackets?.length || 0) + (payload.deadDrops?.length || 0) + (payload.triageTags?.length || 0) + (payload.resourceBeacons?.length || 0) + (payload.privateMessages?.length || 0);
       
       await recordSyncSession({
         peerId: payload.senderId,
@@ -103,7 +129,11 @@ export function useSync() {
 
       setSyncStats(prev => ({ ...prev, received: totalReceived, peerName: payload.senderName }));
       setWizardState('complete');
-      closeConnection();
+      
+      // Delay closing to ensure the other peer receives our data before the channel is destroyed
+      setTimeout(() => {
+        closeConnection();
+      }, 3000);
       
       showToast(`Successfully merged packet from ${payload.senderName}`, 'success');
     } catch (err) {
@@ -118,10 +148,15 @@ export function useSync() {
 
       const executeSync = async () => {
         try {
-          const [identity, hazards, messages] = await Promise.all([
+          const [identity, hazards, messages, emergencyPackets, deadDrops, triageTags, resourceBeacons, privateMessages] = await Promise.all([
             getOrCreateIdentity(),
             getAllHazards(),
-            getAllMessages()
+            getAllMessages(),
+            getPendingEmergencyPackets(),
+            getAllDeadDrops(),
+            getAllTriageTags(),
+            getAllResourceBeacons(),
+            getUnsyncedPrivateMessages()
           ]);
 
           const payload: SyncPayload = {
@@ -130,12 +165,17 @@ export function useSync() {
             senderName: identity.name,
             hazards,
             messages,
+            emergencyPackets,
+            deadDrops,
+            triageTags,
+            resourceBeacons,
+            privateMessages,
             timestamp: Date.now()
           };
 
           await sendSyncPayload(payload);
           
-          const totalSent = hazards.length + messages.length;
+          const totalSent = hazards.length + messages.length + emergencyPackets.length + deadDrops.length + triageTags.length + resourceBeacons.length + privateMessages.length;
           setSyncStats(prev => ({ ...prev, sent: totalSent }));
           
           showToast(`Transmitted ${totalSent} records. Waiting for peer...`, 'info');
@@ -158,11 +198,11 @@ export function useSync() {
     }
   }, [wizardState, handleError, showToast]);
 
-  const callbacks = {
+  const callbacks = useMemo(() => ({
     onStatusChange: handleStatusChange,
     onDataReceived: handleDataReceived,
     onError: handleError
-  };
+  }), [handleStatusChange, handleDataReceived, handleError]);
 
   // --- Offerer Flow START ---
   const startAsOfferer = useCallback(async () => {
@@ -215,6 +255,49 @@ export function useSync() {
     setWizardState('scanning_answer');
   }, []);
 
+  const syncOverHub = useCallback(async () => {
+    try {
+      showToast('Broadcasting sync to local mesh...', 'info');
+      const [identity, hazards, messages, emergencyPackets, deadDrops, triageTags, resourceBeacons, privateMessages] = await Promise.all([
+        getOrCreateIdentity(),
+        getAllHazards(),
+        getAllMessages(),
+        getPendingEmergencyPackets(),
+        getAllDeadDrops(),
+        getAllTriageTags(),
+        getAllResourceBeacons(),
+        getUnsyncedPrivateMessages()
+      ]);
+
+      const payload: SyncPayload = {
+        type: 'SYNC_DATA',
+        senderId: identity.id,
+        senderName: identity.name,
+        hazards,
+        messages,
+        emergencyPackets,
+        deadDrops,
+        triageTags,
+        resourceBeacons,
+        privateMessages,
+        timestamp: Date.now()
+      };
+
+      await broadcastSyncPayloadToHub(payload);
+      
+      const totalSent = hazards.length + messages.length + emergencyPackets.length + deadDrops.length + triageTags.length + resourceBeacons.length + privateMessages.length;
+      setSyncStats(prev => ({ ...prev, sent: totalSent }));
+      showToast(`Broadcasted ${totalSent} records to local peers.`, 'success');
+      
+      // Briefly show complete state
+      setWizardState('complete');
+      setTimeout(() => resetToIdle(), 3000);
+      
+    } catch (err) {
+      handleError('Failed to broadcast: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  }, [showToast, handleError, resetToIdle]);
+
   return {
     wizardState,
     qrData,
@@ -226,5 +309,6 @@ export function useSync() {
     proceedToScanAnswer,
     scanAnswerAndConnect,
     cancelSync: resetToIdle,
+    syncOverHub,
   };
 }

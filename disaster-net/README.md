@@ -1,73 +1,95 @@
-# React + TypeScript + Vite
+# DisasterNet
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> Offline-first emergency communication network for disaster scenarios.
 
-Currently, two official plugins are available:
+Built for situations where internet infrastructure has failed. All features work **entirely offline** after the first load.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Quick Start for Emergency Deployment
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+# 1. Build the production bundle
+npm run build:prod
 
-## Expanding the ESLint configuration
+# 2. Serve on local network
+npm install -g serve
+serve dist -l 80
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# 3. Create a Wi-Fi hotspot on your phone or portable router
+# 4. Connect other phones to the hotspot
+# 5. Any phone visiting http://[your-IP]:80 will receive the PWA
+# 6. After loading once, the app works permanently offline
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Development
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev        # Local dev server
+npm run preview    # Preview build on LAN (0.0.0.0:4173)
 ```
+
+---
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| **SOS Broadcast** | Send priority-tagged emergency messages (Info/Warning/SOS) with GPS coordinates |
+| **Hazard Reporting** | Report dangers (fire, flood, collapse, medical) pinned on the live map |
+| **Live Map** | Leaflet-based map with hazard markers, SOS beacons, and user location tracking |
+| **QR Sync** | Peer-to-peer data sharing via WebRTC — no internet needed, uses QR code handshake |
+| **Offline-First** | PWA with full Service Worker caching — works after airplane mode, no server needed |
+| **Map Tile Caching** | Cache map tiles locally for offline map access |
+
+---
+
+## Technical Architecture
+
+### Service Worker (Workbox via vite-plugin-pwa)
+- **Precaching**: All JS, CSS, HTML, fonts, and icons are precached at install time
+- **Runtime Caching**: OpenStreetMap tiles cached with `CacheFirst` strategy (30-day expiry, 2000 tile limit)
+- **Auto-update**: New versions are automatically detected and applied
+
+### IndexedDB (Dexie.js)
+- `hazards` — Geolocated hazard reports with category, severity, description
+- `messages` — SOS/info/warning broadcasts with sender identity
+- `peers` — User identity (UUID + display name)
+- `syncSessions` — History of QR Tango sync events
+
+### WebRTC (QR Tango Protocol)
+Peer-to-peer data synchronization without any server:
+1. **Device A** generates an SDP offer → displayed as QR code
+2. **Device B** scans offer QR → generates SDP answer → displays as QR code
+3. **Device A** scans answer QR → WebRTC data channel established
+4. Both devices exchange all hazard reports and messages via the data channel
+5. SDP payloads are compressed using token substitution + Base64 for QR-friendly sizes
+
+### Stack
+- **Frontend**: React 19 + TypeScript + Tailwind CSS v4
+- **Routing**: React Router v7
+- **Animations**: Framer Motion
+- **Database**: Dexie.js (IndexedDB wrapper)
+- **Maps**: Leaflet + React-Leaflet
+- **QR**: qrcode.react (display) + jsQR (scanning)
+- **Build**: Vite 8 + vite-plugin-pwa
+
+---
+
+## PWA Checklist
+
+- ✅ Web App Manifest with icons (192x192, 512x512, maskable)
+- ✅ Service Worker with precaching and runtime caching
+- ✅ Offline-capable after first load
+- ✅ Install prompt / Add to Home Screen
+- ✅ Standalone display mode
+- ✅ Theme color and splash screen
+- ✅ Apple-touch-icon for iOS
+- ✅ Screen Wake Lock to prevent screen dimming
+
+---
+
+## License
+
+MIT

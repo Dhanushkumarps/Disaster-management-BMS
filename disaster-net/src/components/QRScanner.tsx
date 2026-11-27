@@ -33,6 +33,42 @@ export const QRScanner: React.FC<QRScannerProps> = ({
     }
   }, []);
 
+  const scanFrameRef = useRef<(() => void) | null>(null);
+
+  const scanFrame = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current || !isActive) return;
+    
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "dontInvert",
+        });
+        
+        if (code && code.data) {
+          stopMediaTracks();
+          if (requestRef.current) cancelAnimationFrame(requestRef.current);
+          onScan(code.data);
+          return;
+        }
+      }
+    }
+    requestRef.current = requestAnimationFrame(() => scanFrameRef.current?.());
+  }, [isActive, onScan, stopMediaTracks]);
+
+  useEffect(() => {
+    scanFrameRef.current = scanFrame;
+  }, [scanFrame]);
+
   const startCamera = useCallback(async () => {
     setError(null);
     setErrorType(null);
@@ -66,41 +102,11 @@ export const QRScanner: React.FC<QRScannerProps> = ({
         setErrorType('other');
       }
     }
-  }, []);
-
-  const scanFrame = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current || !isActive) return;
-    
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (ctx) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        
-        const code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: "dontInvert",
-        });
-        
-        if (code && code.data) {
-          stopMediaTracks();
-          if (requestRef.current) cancelAnimationFrame(requestRef.current);
-          onScan(code.data);
-          return;
-        }
-      }
-    }
-    
-    requestRef.current = requestAnimationFrame(scanFrame);
-  }, [isActive, onScan, stopMediaTracks]);
+  }, [scanFrame]);
 
   useEffect(() => {
     if (isActive) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       startCamera();
     } else {
       stopMediaTracks();

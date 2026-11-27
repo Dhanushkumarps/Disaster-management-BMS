@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { db, type DisasterReport } from '../../lib/db/db';
+import { db } from '../../lib/db/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getCurrentPositionSafe } from '../../lib/geolocation';
 
@@ -30,7 +30,7 @@ export const OfflineMap: React.FC = () => {
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
   
   // Real-time Dexie subscription for offline disaster reports
-  const reports = useLiveQuery(() => db.reports.toArray(), []);
+  const reports = useLiveQuery(() => db.hazards.toArray(), []);
 
   useEffect(() => {
     getCurrentPositionSafe().then((pos) => {
@@ -67,16 +67,16 @@ export const OfflineMap: React.FC = () => {
         )}
 
         {/* Disaster Reports */}
-        {reports?.map((report: DisasterReport) => (
+        {reports?.map((report) => (
           <Marker key={report.id} position={[report.latitude, report.longitude]}>
             <Popup>
               <div className="font-sans">
                 <span className={`inline-block px-2 py-1 rounded text-xs font-bold uppercase mb-2 ${
-                  report.urgency === 'critical' ? 'bg-red-100 text-red-700' :
-                  report.urgency === 'high' ? 'bg-orange-100 text-orange-700' :
+                  report.severity === 'critical' ? 'bg-red-100 text-red-700' :
+                  report.severity === 'high' ? 'bg-orange-100 text-orange-700' :
                   'bg-blue-100 text-blue-700'
                 }`}>
-                  {report.type}
+                  {report.category}
                 </span>
                 <p className="font-semibold text-slate-800">{report.description}</p>
                 <p className="text-xs text-slate-400 mt-2">{new Date(report.timestamp).toLocaleString()}</p>
